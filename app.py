@@ -44,30 +44,64 @@ with tab_build:
              "**The more scoops you give a flavor, the more it counts in your ranking.** "
              "Put 0 scoops on anything you don't care about.")
 
+    # Sliders on the left, a live ranking on the right. Streamlit reruns the page on every
+    # slider move, so the right side updates as the visitor changes the weights.
+    st.markdown("<style>.st-key-live_panel {position: sticky; top: 3.5rem;}</style>", unsafe_allow_html=True)
+    form_col, live_col = st.columns([5, 4], gap="large")
+
     scoops = {}
-    left, right = st.columns(2)
-    for i, f in enumerate(FLAVORS):
-        with (left if i % 2 == 0 else right):
+    with form_col:
+        for f in FLAVORS:
             scoops[f["flavor"]] = st.slider(
-                f"{f['icon']} {f['flavor']}: {f['factor']}", 0, 10, 5, key=f"scoops_{f['flavor']}")
+                f"{f['icon']} {f['flavor']}: {f['factor']} ({f['better']} is better)", 0, 10, 5,
+                key=f"scoops_{f['flavor']}")
+        st.markdown("#### 🍫 Where does your family live?")
+        st.caption("Chocolate measures the straight-line distance from each county to your family's county.")
+        family_geoid = county_picker("Family", "family", "AR", "Benton County")
 
-    st.markdown("#### 🍫 Where does your family live?")
-    st.caption("Chocolate measures the straight-line distance from each county to your family's county.")
-    family_geoid = county_picker("Family", "family", "AR", "Benton County")
-
-    st.markdown("### Your weights")
     total = sum(scoops.values())
-    if total == 0:
-        st.warning("Every flavor has 0 scoops. Give at least one flavor a scoop to get a ranking.")
-    else:
-        weights = pd.DataFrame({
-            "Flavor": [f"{f['icon']} {f['flavor']}" for f in FLAVORS],
-            "What it means": [f"{f['factor']} ({f['better']} is better)" for f in FLAVORS],
-            "Scoops": [scoops[f["flavor"]] for f in FLAVORS],
-            "Weight (% of your sundae)": [round(100 * scoops[f["flavor"]] / total, 1) for f in FLAVORS],
-        })
-        st.dataframe(weights, hide_index=True, width="stretch")
-        st.caption(f"Weights are your scoops divided by the total of {total} scoops, so they add up to 100%.")
+    with live_col:
+        with st.container(key="live_panel"):
+            if total == 0:
+                st.markdown("### Your weights")
+                st.warning("Every flavor has 0 scoops. Give at least one flavor a scoop to get a ranking.")
+            else:
+                st.markdown("### 🏆 Your top 10 right now")
+                live, _, _ = scoring.rank_counties(counties, scoops, family_geoid)
+                new_ranks = dict(zip(live["GEOID"], live["Rank"]))
+                # Remember the ranking from before the last change, to show who moved.
+                if st.session_state.get("cur_ranks") != new_ranks:
+                    st.session_state["prev_ranks"] = st.session_state.get("cur_ranks", {})
+                    st.session_state["cur_ranks"] = new_ranks
+                prev = st.session_state.get("prev_ranks", {})
+
+                def moved(geoid, rank):
+                    if not prev:
+                        return "–"
+                    if geoid not in prev:
+                        return "new"
+                    change = prev[geoid] - rank
+                    return f"▲ {change}" if change > 0 else f"▼ {-change}" if change < 0 else "–"
+
+                top10 = live.head(10)
+                st.dataframe(pd.DataFrame({
+                    "Rank": top10["Rank"],
+                    "County": top10["Label"],
+                    "Fit score": top10["Fit score"].round(1),
+                    "Moved": [moved(g, r) for g, r in zip(top10["GEOID"], top10["Rank"])],
+                }), hide_index=True, width="stretch")
+                st.caption(f"Out of {len(live):,} ranked counties. Move a slider and watch the list change. "
+                           "'Moved' shows how far each county shifted since your last change. "
+                           "The Top counties tab has the full table and charts.")
+
+                st.markdown("### Your weights")
+                weights = pd.DataFrame({
+                    "Flavor": [f"{f['icon']} {f['flavor']}" for f in FLAVORS],
+                    "Scoops": [scoops[f["flavor"]] for f in FLAVORS],
+                    "Weight (%)": [round(100 * scoops[f["flavor"]] / total, 1) for f in FLAVORS],
+                })
+                st.dataframe(weights, hide_index=True, width="stretch")
+                st.caption(f"Weight = scoops divided by the total of {total} scoops, so weights add up to 100%.")
 
 # ----------------------------------------------------- 2. the ranking table
 with tab_rank:
