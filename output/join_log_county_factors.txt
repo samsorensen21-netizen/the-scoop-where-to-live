@@ -1,0 +1,72 @@
+SPINE county_table.csv: rows 3222, columns 13, GEOID unique True, control total POPESTIMATE2024 = 340,110,988
+
+Gazetteer: 3222 rows; spine keys identical to gazetteer keys: True
+
+=== JOIN: Gazetteer 2025 (one-to-one) ===
+key left : GEOID, text, unique=True
+key right: GEOID, text, unique=True
+expected rows out: 3222
+rows in: spine 3222, right 3222; rows out 3222; matched 3222
+unmatched spine rows: 0  e.g. 
+unmatched right rows: 0  e.g. 
+unmatched spine rows by state: {}
+unmatched right rows by state code: {}
+after join: rows 3222, columns 15, control total POPESTIMATE2024 = 340,110,988
+
+Zillow before filter: 1366 rows; region types {'county': 1366}
+Zillow after filter to county level: 1366 rows
+Zillow rows with a Sept 2026 value: 1366
+
+=== JOIN: Zillow rent, Sept 2026 (one-to-one) ===
+key left : GEOID, text, unique=True
+key right: GEOID, text, unique=True
+expected rows out: 3222
+rows in: spine 3222, right 1366; rows out 3222; matched 1358
+unmatched spine rows: 1864  e.g. 01005 Barbour County AL; 01007 Bibb County AL; 01011 Bullock County AL
+unmatched right rows: 8  e.g. 09001 Fairfield County CT; 09003 Hartford County CT; 09009 New Haven County CT
+unmatched spine rows by state: {'TX': 156, 'KY': 92, 'GA': 90, 'KS': 86, 'MO': 80, 'NE': 79, 'PR': 78, 'IA': 77}
+unmatched right rows by state code: {'09': 8}
+after join: rows 3222, columns 16, control total POPESTIMATE2024 = 340,110,988
+
+USDA before filter: 3286 rows
+USDA after filter to county level (drops US and state rows): 3233 rows
+USDA rows with job outlook computable: 3218
+
+=== JOIN: USDA employment 2018 and 2023 (one-to-one) ===
+key left : GEOID, text, unique=True
+key right: GEOID, text, unique=True
+expected rows out: 3222
+rows in: spine 3222, right 3233; rows out 3222; matched 3221
+unmatched spine rows: 1  e.g. 15005 Kalawao County HI
+unmatched right rows: 12  e.g. 02201 Prince of Wales-Outer Ketchikan Census Area, AK AK; 02232 Skagway-Hoonah-Angoon Census Area, AK AK; 02261 Valdez-Cordova Census Area, AK AK
+unmatched spine rows by state: {'HI': 1}
+unmatched right rows by state code: {'09': 8, '02': 4}
+after join: rows 3222, columns 19, control total POPESTIMATE2024 = 340,110,988
+
+FEMA before filter: 26199 rows
+FEMA after dropping statewide rows (county code 000): 25286 rows
+FEMA after dropping Biological (COVID) declarations: 18049 rows
+FEMA crosswalk 46113 -> 46102 (Shannon renamed Oglala Lakota, 2015): 3 rows recoded
+FEMA aggregated to one row per county (count of distinct disaster numbers): 2949 rows
+
+=== JOIN: FEMA disasters (one-to-one after aggregation) ===
+key left : GEOID, text, unique=True
+key right: GEOID, text, unique=True
+expected rows out: 3222
+rows in: spine 3222, right 2949; rows out 3222; matched 2923
+unmatched spine rows: 299  e.g. 02013 Aleutians East Borough AK; 02060 Bristol Bay Borough AK; 02063 Chugach Census Area AK
+unmatched right rows: 26  e.g. 02201; 02270; 02280
+unmatched spine rows by state: {'IL': 49, 'OH': 46, 'MI': 28, 'CO': 27, 'PA': 23, 'NM': 18, 'WI': 16, 'ID': 13}
+unmatched right rows by state code: {'09': 8, '60': 5, '69': 5, '02': 3, '78': 3, '51': 1, '66': 1}
+after join: rows 3222, columns 20, control total POPESTIMATE2024 = 340,110,988
+FEMA: counties set to 0 (state present in file, county has none): 280; left blank (state not in file at county level): 19
+
+WROTE county_factors.csv: rows 3222, columns 20, control total POPESTIMATE2024 = 340,110,988
+SHA-256 c78690f7e1700aa236c37d397ba6c7cf9e7bc2249dd001f156ba93eb22b09f75
+Counties with a value per new column:
+  Latitude: 3222
+  Rent_2026_09: 1358
+  Employed_2018: 3210
+  Job_outlook_pct_2018_2023: 3210
+  Disaster_count_2015_2026: 3203
+Benton AR 05007: {'NAME': 'Benton County', 'Latitude': '36.337819', 'Longitude': '-94.256298', 'Rent_2026_09': '1607.48', 'Employed_2018': '129967', 'Employed_2023': '151167', 'Job_outlook_pct_2018_2023': '16.3118', 'Disaster_count_2015_2026': '6'}

@@ -1,0 +1,22 @@
+# Whitelist: ignore everything, then allow only what the website and its checks need.
+/*
+!/.gitignore
+!/README.md
+!/requirements.txt
+!/app.py
+!/scoring.py
+!/charts.py
+!/.streamlit/
+!/data_clean/
+/data_clean/*
+!/data_clean/county_factors.csv
+!/scripts/
+/scripts/*
+!/scripts/build_county_factors.py
+!/scripts/test_scoring.py
+!/output/
+/output/*
+!/output/memo_county_factors.md
+!/output/join_log_county_factors.txt
+.DS_Store
+__pycache__/
