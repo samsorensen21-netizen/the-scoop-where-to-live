@@ -5,6 +5,7 @@
 !/requirements.txt
 !/app.py
 !/scoring.py
+!/sundae.py
 !/charts.py
 !/.streamlit/
 !/data_clean/

@@ -4,6 +4,7 @@ import streamlit as st
 
 import charts
 import scoring
+import sundae
 from scoring import FLAVORS
 
 
@@ -31,6 +32,20 @@ def county_picker(title: str, key: str, default_state: str, default_county: str)
 def fmt(value, decimals: int) -> str:
     return "no data" if pd.isna(value) else f"{value:,.{decimals}f}"
 
+# Our own fonts: Fredoka (round and friendly) for headings, Nunito for text. Loaded from Google Fonts.
+# If the fonts cannot load, the browser falls back to its normal sans-serif font and nothing breaks.
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap');
+.stApp, .stApp p, .stApp label, .stApp li, .stApp td, .stApp th, .stApp [data-testid="stCaptionContainer"],
+.stApp [data-testid="stMarkdownContainer"] {font-family: 'Nunito', sans-serif;}
+.stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp [data-baseweb="tab"] p {
+    font-family: 'Fredoka', 'Nunito', sans-serif; letter-spacing: 0.01em;}
+.stApp h1 {font-size: 3.4rem; font-weight: 700; color: #E8618C;}
+.stApp [data-baseweb="tab"] p {font-size: 1.05rem; font-weight: 600;}
+</style>
+""", unsafe_allow_html=True)
+
 st.title("🍦 The Scoop")
 st.subheader("Where should a finance graduate live? Build your sundae and we'll find your county.")
 
@@ -44,9 +59,8 @@ with tab_build:
              "**The more scoops you give a flavor, the more it counts in your ranking.** "
              "Put 0 scoops on anything you don't care about.")
 
-    # Sliders on the left, a live ranking on the right. Streamlit reruns the page on every
-    # slider move, so the right side updates as the visitor changes the weights.
-    st.markdown("<style>.st-key-live_panel {position: sticky; top: 3.5rem;}</style>", unsafe_allow_html=True)
+    # Sliders on the left; on the right, the sundae and a live ranking. Streamlit reruns the page on
+    # every slider move, so the right side updates as the visitor changes the weights.
     form_col, live_col = st.columns([5, 4], gap="large")
 
     scoops = {}
@@ -61,47 +75,51 @@ with tab_build:
 
     total = sum(scoops.values())
     with live_col:
-        with st.container(key="live_panel"):
+        st.markdown("### 🍨 Your sundae")
+        pic_col, table_col = st.columns([4, 5], gap="small", vertical_alignment="center")
+        with pic_col:
+            st.image(sundae.sundae_svg(scoops), width="stretch")
+        with table_col:
             if total == 0:
-                st.markdown("### Your weights")
                 st.warning("Every flavor has 0 scoops. Give at least one flavor a scoop to get a ranking.")
             else:
-                st.markdown("### 🏆 Your top 10 right now")
-                live, _, _ = scoring.rank_counties(counties, scoops, family_geoid)
-                new_ranks = dict(zip(live["GEOID"], live["Rank"]))
-                # Remember the ranking from before the last change, to show who moved.
-                if st.session_state.get("cur_ranks") != new_ranks:
-                    st.session_state["prev_ranks"] = st.session_state.get("cur_ranks", {})
-                    st.session_state["cur_ranks"] = new_ranks
-                prev = st.session_state.get("prev_ranks", {})
-
-                def moved(geoid, rank):
-                    if not prev:
-                        return "–"
-                    if geoid not in prev:
-                        return "new"
-                    change = prev[geoid] - rank
-                    return f"▲ {change}" if change > 0 else f"▼ {-change}" if change < 0 else "–"
-
-                top10 = live.head(10)
-                st.dataframe(pd.DataFrame({
-                    "Rank": top10["Rank"],
-                    "County": top10["Label"],
-                    "Fit score": top10["Fit score"].round(1),
-                    "Moved": [moved(g, r) for g, r in zip(top10["GEOID"], top10["Rank"])],
-                }), hide_index=True, width="stretch")
-                st.caption(f"Out of {len(live):,} ranked counties. Move a slider and watch the list change. "
-                           "'Moved' shows how far each county shifted since your last change. "
-                           "The Top counties tab has the full table and charts.")
-
-                st.markdown("### Your weights")
                 weights = pd.DataFrame({
                     "Flavor": [f"{f['icon']} {f['flavor']}" for f in FLAVORS],
                     "Scoops": [scoops[f["flavor"]] for f in FLAVORS],
                     "Weight (%)": [round(100 * scoops[f["flavor"]] / total, 1) for f in FLAVORS],
                 })
                 st.dataframe(weights, hide_index=True, width="stretch")
-                st.caption(f"Weight = scoops divided by the total of {total} scoops, so weights add up to 100%.")
+                st.caption(f"Weight = scoops divided by the total of {total} scoops, so weights add up to 100%. "
+                           "A bigger scoop in the picture means a bigger weight.")
+
+        if total > 0:
+            st.markdown("### 🏆 Your top 10 right now")
+            live, _, _ = scoring.rank_counties(counties, scoops, family_geoid)
+            new_ranks = dict(zip(live["GEOID"], live["Rank"]))
+            # Remember the ranking from before the last change, to show who moved.
+            if st.session_state.get("cur_ranks") != new_ranks:
+                st.session_state["prev_ranks"] = st.session_state.get("cur_ranks", {})
+                st.session_state["cur_ranks"] = new_ranks
+            prev = st.session_state.get("prev_ranks", {})
+
+            def moved(geoid, rank):
+                if not prev:
+                    return "–"
+                if geoid not in prev:
+                    return "new"
+                change = prev[geoid] - rank
+                return f"▲ {change}" if change > 0 else f"▼ {-change}" if change < 0 else "–"
+
+            top10 = live.head(10)
+            st.dataframe(pd.DataFrame({
+                "Rank": top10["Rank"],
+                "County": top10["Label"],
+                "Fit score": top10["Fit score"].round(1),
+                "Moved": [moved(g, r) for g, r in zip(top10["GEOID"], top10["Rank"])],
+            }), hide_index=True, width="stretch")
+            st.caption(f"Out of {len(live):,} ranked counties. Move a slider and watch the list change. "
+                       "'Moved' shows how far each county shifted since your last change. "
+                       "The Top counties tab has the full table and charts.")
 
 # ----------------------------------------------------- 2. the ranking table
 with tab_rank:
