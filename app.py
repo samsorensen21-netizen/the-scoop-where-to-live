@@ -120,8 +120,9 @@ with tab_rank:
         table = pd.DataFrame({"Rank": top["Rank"], "County": top["Label"], "Fit score (0 to 100)": top["Fit score"]})
         config = {"Fit score (0 to 100)": st.column_config.NumberColumn(format="%.1f")}
         for f in used:
-            table[f["label"]] = top[f["column"]]
-            config[f["label"]] = st.column_config.NumberColumn(format=f"%,.{f['decimals']}f".replace(",", ""))
+            table[f["label"]] = top[f["column"]].round(f["decimals"])
+            config[f["label"]] = st.column_config.NumberColumn(
+                format="localized" if f["decimals"] == 0 else f"%.{f['decimals']}f")
         st.dataframe(table, hide_index=True, width="stretch", column_config=config)
         st.caption("Fit score: 100 means a county is the best on everything you care about, weighted by your scoops.")
 
@@ -264,7 +265,10 @@ with tab_how:
         "- If **lower or closer is better** (rent, distance, disasters): the score is the share of ranked counties "
         "whose value is at or above this county's value.\n"
         "- The best county on a flavor scores 100, and the worst scores close to 0. "
-        "A county with a score of 41 beats 41% of the ranked counties on that flavor, counting ties in its favor.")
+        "A county with a score of 41 beats 41% of the ranked counties on that flavor, counting ties in its favor.\n"
+        "- **The Compare tab works slightly differently.** There you can look at a flavor you gave 0 scoops, "
+        "so each score is measured against every county that has a value for that flavor, not only the ranked ones. "
+        "That is why a county's flavor score on the Compare tab can differ a little from the score behind its rank.")
 
     st.subheader("4. The fit score")
     st.write("A county's **fit score** is the weighted average of its flavor scores: "
